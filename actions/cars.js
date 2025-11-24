@@ -26,7 +26,7 @@ export async function processCarImageWithAI(file) {
 
     // Initialize Gemini API
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
     // Convert image file to base64
     const base64Image = await fileToBase64(file);
@@ -175,6 +175,7 @@ export async function addCar({ carData, images }) {
         .from("car-images")
         .upload(filePath, imageBuffer, {
           contentType: `image/${fileExtension}`,
+          upsert: false,
         });
 
       if (error) {
@@ -182,14 +183,36 @@ export async function addCar({ carData, images }) {
         throw new Error(`Failed to upload image: ${error.message}`);
       }
 
-      // Get the public URL for the uploaded file
-      const publicUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/car-images/${filePath}`; // disable cache in config
+      console.log("Upload successful:", filePath);
 
-      imageUrls.push(publicUrl);
+      // Get the public URL using Supabase's method
+      const { data: urlData } = supabase.storage
+        .from("car-images")
+        .getPublicUrl(filePath);
+
+      console.log("Generated public URL:", urlData.publicUrl);
+      
+      imageUrls.push(urlData.publicUrl);
     }
 
     if (imageUrls.length === 0) {
       throw new Error("No valid images were uploaded");
+    }
+
+    // Convert and validate numeric fields
+    const price = parseFloat(carData.price);
+    const mileage = parseInt(carData.mileage);
+    const year = parseInt(carData.year);
+    const seats = carData.seats ? parseInt(carData.seats) : null;
+
+    if (isNaN(price) || price <= 0) {
+      throw new Error("Invalid price value");
+    }
+    if (isNaN(mileage) || mileage < 0) {
+      throw new Error("Invalid mileage value");
+    }
+    if (isNaN(year) || year < 1900 || year > new Date().getFullYear() + 1) {
+      throw new Error("Invalid year value");
     }
 
     // Add the car to the database
@@ -198,14 +221,14 @@ export async function addCar({ carData, images }) {
         id: carId, // Use the same ID we used for the folder
         make: carData.make,
         model: carData.model,
-        year: carData.year,
-        price: carData.price,
-        mileage: carData.mileage,
+        year: year,
+        price: price,
+        mileage: mileage,
         color: carData.color,
         fuelType: carData.fuelType,
         transmission: carData.transmission,
         bodyType: carData.bodyType,
-        seats: carData.seats,
+        seats: seats,
         description: carData.description,
         status: carData.status,
         featured: carData.featured,

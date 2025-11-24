@@ -172,16 +172,26 @@ export function TestDriveForm({ car, testDriveInfo }) {
 
   // Create a function to determine which days should be disabled
   const isDayDisabled = (day) => {
-    // Disable past dates
-    if (day < new Date()) {
+    // Disable past dates (compare date only, not time)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const compareDay = new Date(day);
+    compareDay.setHours(0, 0, 0, 0);
+    
+    if (compareDay < today) {
       return true;
+    }
+
+    // If no dealership data, allow all future dates
+    if (!dealership?.workingHours || dealership.workingHours.length === 0) {
+      return false;
     }
 
     // Get day of week
     const dayOfWeek = format(day, "EEEE").toUpperCase();
 
     // Find working hours for the day
-    const daySchedule = dealership?.workingHours?.find(
+    const daySchedule = dealership.workingHours.find(
       (schedule) => schedule.dayOfWeek === dayOfWeek
     );
 

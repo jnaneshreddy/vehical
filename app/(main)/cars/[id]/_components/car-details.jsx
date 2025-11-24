@@ -121,6 +121,10 @@ export function CarDetails({ car, testDriveInfo }) {
                 fill
                 className="object-cover"
                 priority
+                onError={(e) => {
+                  console.error("Image failed to load:", car.images[currentImageIndex]);
+                  e.target.src = "/placeholder-car.jpg";
+                }}
               />
             ) : (
               <div className="w-full h-full bg-gray-200 flex items-center justify-center">
